@@ -47,7 +47,7 @@ export function App() {
           onIncline={() => setDpr(Math.min(window.devicePixelRatio, 2))}
         />
         <Scene />
-        {DEBUG && <Stats />}
+        {DEBUG && <Stats className="stats" />}
       </Canvas>
       <Hud sim={handle.sim} />
     </SimContext>

@@ -16,6 +16,7 @@
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+  z-index: 20;
   pointer-events: none;
 }
 
@@ -60,4 +61,10 @@
   white-space: nowrap;
   user-select: none;
   box-shadow: 0 2px 4px rgb(0 0 0 / 25%);
+}
+
+/* drei's FPS panel pins itself top-left with inline styles; keep it clear of the HUD. */
+.stats {
+  top: auto !important;
+  bottom: 0;
 }
