@@ -1,3 +1,5 @@
+# GitHub Actions CI. To enable it: git mv ci/github-actions-ci.yml .github/workflows/ci.yml
+# (the Factory bot that wrote it has no permission to change workflow files).
 name: CI
 
 on:
