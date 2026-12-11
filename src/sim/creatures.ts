@@ -5,6 +5,7 @@ import {
   FEAR_DECAY_PER_SECOND,
   FEAR_FLEE_THRESHOLD,
   FLEE_DURATION,
+  LIGHTNING_KNOCK_SPEED,
   OUT_OF_BOUNDS_Y,
   SWIM_SPEED,
   WALK_SPEED,
@@ -38,13 +39,14 @@ export interface Creature {
   airSpeed: number;
 }
 
-export type SimEventType = 'scream' | 'thud' | 'splash' | 'respawn';
+export type SimEventType = 'scream' | 'thud' | 'splash' | 'respawn' | 'lightning';
 
 export interface SimEvent {
   type: SimEventType;
-  creatureId: number;
+  /** null for world events such as lightning. */
+  creatureId: number | null;
   position: [number, number, number];
-  /** Impact speed for thuds; 0 otherwise. */
+  /** Impact speed for thuds; strength (1) for lightning; 0 otherwise. */
   intensity: number;
 }
 
@@ -148,6 +150,21 @@ export function release(
   c.fear += 1;
   setState(c, 'airborne');
   ctx.emit(event('scream', c, 0));
+}
+
+/** Knocks a creature flying away from a lightning strike at `from` (xz). */
+export function strike(c: Creature, ctx: CreatureContext, from: [number, number]): void {
+  if (c.state === 'grabbed') return;
+  const p = c.body.translation();
+  const dx = p.x - from[0];
+  const dz = p.z - from[1];
+  const dist = Math.hypot(dx, dz);
+  const angle = dist > 1e-3 ? Math.atan2(dx, dz) : range(ctx.rng, -Math.PI, Math.PI);
+  const out = LIGHTNING_KNOCK_SPEED * 0.6;
+  // Swimmers float with gravity off; give it back so they fall into the sea again.
+  c.body.setGravityScale(1, true);
+  c.target = null;
+  release(c, ctx, [Math.sin(angle) * out, LIGHTNING_KNOCK_SPEED, Math.cos(angle) * out]);
 }
 
 function updateAirborne(c: Creature, ctx: CreatureContext): void {
