@@ -185,3 +185,55 @@ describe('Sim determinism', () => {
     expect(a.tick).toBe(seconds(7) + 10);
   });
 });
+
+describe('Sim weather', () => {
+  it('starts clear and reports weather in the snapshot', async () => {
+    const sim = await Sim.create(SEED, 1);
+    expect(sim.snapshot().weather).toEqual({ kind: 'clear', rain: 0 });
+    sim.setWeather('rain');
+    sim.step(seconds(2));
+    const w = sim.snapshot().weather;
+    expect(w.kind).toBe('rain');
+    expect(w.rain).toBeGreaterThan(0);
+  });
+
+  it('lightning knocks a nearby islander flying: scream, thud, dazed, warier', async () => {
+    const sim = await Sim.create(SEED, 1);
+    sim.step(seconds(1));
+    const before = creature(sim);
+    sim.strikeAt(before.position[0] + 0.5, before.position[2]);
+    const events = sim.snapshot().events;
+    expect(events.some((e) => e.type === 'lightning' && e.creatureId === null)).toBe(true);
+    expect(events.some((e) => e.type === 'scream' && e.creatureId === 0)).toBe(true);
+    expect(creature(sim).state).toBe('airborne');
+    expect(creature(sim).fear).toBeGreaterThan(before.fear + 0.9);
+    expect(sim.smites).toBe(0);
+    expect(runUntil(sim, 5, () => creature(sim).state === 'dazed')).toBe(true);
+  });
+
+  it('lightning far away leaves islanders alone', async () => {
+    const sim = await Sim.create(SEED, 1);
+    sim.step(seconds(1));
+    const c = creature(sim);
+    sim.strikeAt(c.position[0] + 20, c.position[2] + 20);
+    expect(sim.snapshot().events.map((e) => e.type)).toEqual(['lightning']);
+    expect(creature(sim).state).not.toBe('airborne');
+  });
+
+  it('storms strike on their own, deterministically', async () => {
+    const run = async () => {
+      const sim = await Sim.create(7);
+      sim.setWeather('storm');
+      const strikes: [number, number, number][] = [];
+      for (let i = 0; i < seconds(20); i++) {
+        sim.step();
+        for (const e of sim.snapshot().events) if (e.type === 'lightning') strikes.push(e.position);
+      }
+      return { strikes, snap: sim.snapshot() };
+    };
+    const a = await run();
+    const b = await run();
+    expect(a.strikes.length).toBeGreaterThan(1);
+    expect(a).toEqual(b);
+  });
+});
