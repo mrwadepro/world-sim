@@ -13,6 +13,9 @@ Think Pocket God: dark slapstick, no gore.
   swimming for shore; anything flung off the world respawns.
 - **Fear:** every throw scares an islander a little more. Scared ones flee your hand on sight.
 - **Time:** pause, or run the world at 1×, 2× or 4×.
+- **Weather:** skies drift from clear to rain to thunderstorm and back. Lightning throws any
+  islander caught near a strike. The weather button cycles clear → rain → storm on demand. Tap
+  once to hear the thunder.
 
 Works with a mouse on desktop and with touch on phones.
 
@@ -53,7 +56,7 @@ Before the first `test:e2e`, install the browser with `npx playwright install ch
 ## Roadmap
 
 1. **A 3D island you can touch** (this release): island, ocean, islanders, grab and fling, fear,
-   time controls.
+   time controls, rain and thunderstorms.
 2. **A living island:** plants, food, hunger, day and night.
 3. **God powers:** lightning, meteors, floods.
 4. **Islander society:** memory, families, and worship (or revenge).
