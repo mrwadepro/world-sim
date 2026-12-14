@@ -27,3 +27,22 @@ export const FLEE_DURATION = 3;
 export const OUT_OF_BOUNDS_Y = -20;
 /** Land targets and spawns need at least this much height so they are not on the waterline. */
 export const MIN_LAND_HEIGHT = 0.5;
+
+/** The opening clear spell is fixed so every game starts with a couple of calm minutes. */
+export const WEATHER_FIRST_CLEAR = 120;
+/** Seconds each kind of weather lasts, [min, max]. */
+export const WEATHER_DURATIONS = {
+  clear: [60, 150],
+  rain: [30, 70],
+  storm: [25, 50],
+} as const satisfies Record<string, readonly [number, number]>;
+/** Rain intensity (0..1) each kind of weather ramps toward. */
+export const RAIN_TARGET = { clear: 0, rain: 0.55, storm: 1 } as const;
+export const RAIN_RAMP_PER_SECOND = 0.1;
+/** Seconds between lightning strikes during a storm, [min, max]. */
+export const LIGHTNING_INTERVAL = [3, 9] as const;
+/** Creatures within this xz distance of a strike get knocked flying. */
+export const LIGHTNING_RADIUS = 3.5;
+export const LIGHTNING_KNOCK_SPEED = 9;
+/** Chance a strike aims at an islander rather than a random spot on land. */
+export const LIGHTNING_AIM_CHANCE = 0.4;

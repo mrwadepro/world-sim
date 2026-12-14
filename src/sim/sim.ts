@@ -1,6 +1,8 @@
 import {
   CREATURE_HALF_EXTENT,
   FIXED_DT,
+  LIGHTNING_AIM_CHANCE,
+  LIGHTNING_RADIUS,
   MAX_CREATURES,
   MAX_FLING_SPEED,
   MAX_FRAME_DT,
@@ -13,6 +15,7 @@ import {
   pickLand,
   release,
   setState,
+  strike,
   updateCreature,
   type Creature,
   type CreatureContext,
@@ -20,8 +23,15 @@ import {
   type SimEvent,
 } from './creatures';
 import { createCreatureBody, createPhysics, initPhysics, type Physics } from './physics';
-import { createRng } from './rng';
-import { generateTerrain, heightAt, landPoints, type Terrain } from './terrain';
+import { createRng, type Rng } from './rng';
+import { generateTerrain, heightAt, isWater, landPoints, type Terrain } from './terrain';
+import {
+  createWeather,
+  setWeatherKind,
+  stepWeather,
+  type WeatherKind,
+  type WeatherSnapshot,
+} from './weather';
 
 export type Vec3 = [number, number, number];
 
@@ -31,6 +41,7 @@ export interface SimSnapshot {
   speed: Speed;
   /** Total flings so far. */
   smites: number;
+  weather: WeatherSnapshot;
   creatures: CreatureSnapshot[];
   /** Events produced during the most recent advance()/step() call. */
   events: SimEvent[];
@@ -51,6 +62,9 @@ export class Sim {
   private readonly creatures: Creature[] = [];
   private readonly ctx: CreatureContext;
   private events: SimEvent[] = [];
+  private readonly weather = createWeather();
+  /** Separate from the creature RNG so weather rolls never change how islanders behave. */
+  private readonly weatherRng: Rng;
   private accumulator = 0;
 
   static async create(seed: number, creatureCount = MAX_CREATURES): Promise<Sim> {
@@ -61,6 +75,7 @@ export class Sim {
   private constructor(seed: number, creatureCount: number) {
     this.terrain = generateTerrain(seed);
     this.physics = createPhysics(this.terrain);
+    this.weatherRng = createRng(seed ^ 0x51ed270b);
     this.ctx = {
       physics: this.physics,
       terrain: this.terrain,
@@ -121,6 +136,15 @@ export class Sim {
     this.speed = speed;
   }
 
+  get weatherKind(): WeatherKind {
+    return this.weather.kind;
+  }
+
+  /** Switches the weather now (the HUD button); it carries on cycling from there. */
+  setWeather(kind: WeatherKind): void {
+    setWeatherKind(this.weather, kind, this.weatherRng);
+  }
+
   setHandPosition(point: Vec3 | null): void {
     this.ctx.hand = point;
   }
@@ -153,6 +177,7 @@ export class Sim {
       speed: this.speed,
       smites: this.smites,
       events: this.events.slice(),
+      weather: { kind: this.weather.kind, rain: this.weather.rain },
       creatures: this.creatures.map((c) => {
         const p = c.body.translation();
         const r = c.body.rotation();
@@ -185,11 +210,46 @@ export class Sim {
     setState(c, 'wandering');
   }
 
+  /** Test/debug hook: strike lightning at a point on the xz plane. */
+  strikeAt(x: number, z: number): void {
+    this.lightning(x, z);
+  }
+
   private runStep(): void {
+    if (stepWeather(this.weather, this.weatherRng, FIXED_DT)) {
+      const [x, z] = this.lightningTarget();
+      this.lightning(x, z);
+    }
     for (const c of this.creatures) updateCreature(c, this.ctx, FIXED_DT);
     this.physics.world.timestep = FIXED_DT;
     this.physics.world.step();
     this.tick++;
+  }
+
+  /** Sometimes aims at an islander standing on land, otherwise anywhere on land. */
+  private lightningTarget(): [number, number] {
+    if (this.weatherRng() < LIGHTNING_AIM_CHANCE) {
+      const onLand = this.creatures.filter((c) => {
+        const p = c.body.translation();
+        return c.state !== 'grabbed' && !isWater(this.terrain, p.x, p.z);
+      });
+      const c = onLand[Math.floor(this.weatherRng() * onLand.length)];
+      if (c) {
+        const p = c.body.translation();
+        return [p.x, p.z];
+      }
+    }
+    const land = this.ctx.land;
+    return land[Math.floor(this.weatherRng() * land.length)] ?? [0, 0];
+  }
+
+  private lightning(x: number, z: number): void {
+    const y = Math.max(heightAt(this.terrain, x, z), 0);
+    this.events.push({ type: 'lightning', creatureId: null, position: [x, y, z], intensity: 1 });
+    for (const c of this.creatures) {
+      const p = c.body.translation();
+      if (Math.hypot(p.x - x, p.z - z) < LIGHTNING_RADIUS) strike(c, this.ctx, [x, z]);
+    }
   }
 
   private creature(id: number): Creature | undefined {
